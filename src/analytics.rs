@@ -203,7 +203,7 @@ async fn website_pageviews(
     })))
 }
 
-fn channel_case_sql() -> &'static str {
+pub(crate) fn channel_case_sql() -> &'static str {
     "CASE
         WHEN coalesce(referrer_domain, '') = '' AND coalesce(url_query, '') = '' THEN 'direct'
         WHEN url_query ~* '(gclid|fbclid|msclkid|ttclid|li_fat_id|twclid|utm_medium=(cpc|ppc|paid))' THEN 'paidAds'

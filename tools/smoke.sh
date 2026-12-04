@@ -368,6 +368,45 @@ SQL
   [[ "$share_stats_code" == "200" ]]
   echo "✔ Wave 3 analytics, sessions, events, export ZIP, annotations, segments, entities & share token -> 200"
 
+  # 9g. Wave 4 Funnels, Goals, Retention, Attribution, Journeys, Revenue, UTM, Performance
+  fnl_body=$(assert_status POST "/api/websites/${SMOKE_SITE_ID}/funnels" "$ADMIN_TOKEN" 200 '{"name":"Checkout Funnel","parameters":{"window":60,"steps":[{"type":"path","value":"/pricing"},{"type":"event","value":"checkout"}]}}')
+  FNL_ID=$(printf '%s' "$fnl_body" | jq -r '.id')
+  [[ -n "$FNL_ID" && "$FNL_ID" != "null" ]]
+  fnl_stats=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/funnels/${FNL_ID}/stats?${QSTR}" "$ADMIN_TOKEN" 200)
+  printf '%s' "$fnl_stats" | jq -e '.[0].visitors >= 1 and .[1].visitors >= 1' >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/funnels/${FNL_ID}/chart?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/funnels/${FNL_ID}/times?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/funnels/${FNL_ID}/breakdown?${QSTR}&field=browser" "$ADMIN_TOKEN" 200 >/dev/null
+
+  gl_body=$(assert_status POST "/api/websites/${SMOKE_SITE_ID}/goals" "$ADMIN_TOKEN" 200 '{"name":"Checkout Goal","parameters":{"type":"event","value":"checkout"}}')
+  GL_ID=$(printf '%s' "$gl_body" | jq -r '.id')
+  gl_stats=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/goals/${GL_ID}/stats?${QSTR}" "$ADMIN_TOKEN" 200)
+  printf '%s' "$gl_stats" | jq -e '.num >= 1 and .total >= 1' >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/goals/${GL_ID}/summary?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/goals/${GL_ID}/chart?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/goals/${GL_ID}/breakdown?${QSTR}&field=browser" "$ADMIN_TOKEN" 200 >/dev/null
+
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/retention?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  attr_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/attribution?${QSTR}&model=first-click&type=event&step=checkout" "$ADMIN_TOKEN" 200)
+  printf '%s' "$attr_body" | jq -e '.total.visitors >= 1' >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/journeys?${QSTR}&steps=3" "$ADMIN_TOKEN" 200 >/dev/null
+
+  rev_stats=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/revenue/stats?${QSTR}&currency=USD" "$ADMIN_TOKEN" 200)
+  printf '%s' "$rev_stats" | jq -e '.sum >= 49 and .count >= 1' >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/revenue/chart?${QSTR}&currency=USD" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/revenue/metrics?${QSTR}&currency=USD&type=channel" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/revenue/sessions?${QSTR}&currency=USD" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/utm/metrics?${QSTR}&type=utm_source" "$ADMIN_TOKEN" 200 >/dev/null
+
+  perf_stats=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/performance/stats?${QSTR}&metric=lcp" "$ADMIN_TOKEN" 200)
+  printf '%s' "$perf_stats" | jq -e '.count >= 1 and .lcp.p50 > 0' >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/performance/chart?${QSTR}&metric=lcp" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/performance/metrics?${QSTR}&metric=lcp&type=path" "$ADMIN_TOKEN" 200 >/dev/null
+
+  assert_status DELETE "/api/websites/${SMOKE_SITE_ID}/funnels/${FNL_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status DELETE "/api/websites/${SMOKE_SITE_ID}/goals/${GL_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+  echo "✔ Wave 4 funnels, goals, retention, attribution, journeys, revenue, utm, performance -> 200"
+
   # Cleanup created Wave 3 API entities + Wave 2 seeded entities
   assert_status DELETE "/api/websites/${W3_SITE_ID}/annotations/${ANN_ID}" "$ADMIN_TOKEN" 200 >/dev/null
   assert_status DELETE "/api/websites/${W3_SITE_ID}/segments/${SEG_ID}" "$ADMIN_TOKEN" 200 >/dev/null

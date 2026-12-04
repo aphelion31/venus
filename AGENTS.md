@@ -47,7 +47,7 @@ Verification before claiming work is done: `cargo fmt --check`, `cargo clippy --
 
 ## Conventions
 
-Branches are `VNS-<number>/<type>-<description>` cut from `origin/develop` (`scripts/new-branch.sh`).
+Branches are `VNS-<number>/<type>-<description>` cut from `origin/develop` (`scripts/new-branch.sh`). Keep merged `VNS-*` branches intact on `origin` (merge PRs with `gh pr merge --squash`, never `--delete-branch`, matching `saturn`, `pulsar`, and `orbit`).
 Commits are Conventional Commits in English without AI co-author trailers. Both are enforced by `.githooks/` and `.github/workflows/lint_pr.yml`. See [`docs/github/`](docs/github/).
 
 Rust: `cargo fmt` style, `max_width = 120`.
