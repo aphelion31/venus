@@ -23,6 +23,49 @@ pub struct Config {
     pub db_pool: u32,
     pub two_factor_encryption_key: Option<[u8; 32]>,
     pub disable_login: bool,
+    pub disable_bot_check: bool,
+    pub disable_ip_collection: bool,
+    pub skip_location_headers: bool,
+    pub ignore_ips: Vec<String>,
+    pub ignore_hostnames: Vec<String>,
+    pub ignore_asns: Vec<String>,
+    pub client_ip_header: Option<String>,
+    pub trusted_proxy_presets: Vec<String>,
+    pub num_proxies: Option<usize>,
+    pub trusted_proxies: Vec<String>,
+    pub geolite_db_path: Option<String>,
+    pub geolite_asn_db_path: Option<String>,
+    pub salt_rotation: String,
+    pub tracker_script_names: Vec<String>,
+    pub collect_api_endpoint: Option<String>,
+}
+
+fn env_flag(name: &str) -> bool {
+    std::env::var(name)
+        .ok()
+        .is_some_and(|v| !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false"))
+}
+
+fn env_csv(name: &str) -> Vec<String> {
+    std::env::var(name)
+        .ok()
+        .map(|raw| {
+            raw.split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn env_first(names: &[&str]) -> Option<String> {
+    names.iter().find_map(|name| {
+        std::env::var(name)
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    })
 }
 
 impl Config {
@@ -43,9 +86,6 @@ impl Config {
         let two_factor_encryption_key = std::env::var("TWO_FACTOR_ENCRYPTION_KEY")
             .ok()
             .and_then(|v| parse_hex_key_32(&v));
-        let disable_login = std::env::var("DISABLE_LOGIN")
-            .ok()
-            .is_some_and(|v| !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false"));
 
         Ok(Self {
             database_url,
@@ -55,7 +95,22 @@ impl Config {
             web_url,
             db_pool,
             two_factor_encryption_key,
-            disable_login,
+            disable_login: env_flag("DISABLE_LOGIN"),
+            disable_bot_check: env_flag("DISABLE_BOT_CHECK"),
+            disable_ip_collection: env_flag("DISABLE_IP_COLLECTION"),
+            skip_location_headers: env_flag("SKIP_LOCATION_HEADERS"),
+            ignore_ips: env_csv("IGNORE_IP"),
+            ignore_hostnames: env_csv("IGNORE_HOSTNAME"),
+            ignore_asns: env_csv("IGNORE_ASN"),
+            client_ip_header: env_first(&["CLIENT_IP_HEADER"]).map(|h| h.to_lowercase()),
+            trusted_proxy_presets: env_csv("TRUSTED_PROXY_PRESETS"),
+            num_proxies: env_first(&["NUM_PROXIES"]).and_then(|v| v.parse::<usize>().ok()),
+            trusted_proxies: env_csv("TRUSTED_PROXIES"),
+            geolite_db_path: env_first(&["GEOLITE_DB_PATH", "MAXMIND_DATABASE", "MAXMIND_CITY_DB"]),
+            geolite_asn_db_path: env_first(&["GEOLITE_ASN_DB_PATH", "MAXMIND_ASN_DATABASE", "MAXMIND_ASN_DB"]),
+            salt_rotation: env_first(&["SALT_ROTATION"]).unwrap_or_else(|| "month".to_string()),
+            tracker_script_names: env_csv("TRACKER_SCRIPT_NAME"),
+            collect_api_endpoint: env_first(&["COLLECT_API_ENDPOINT"]),
         })
     }
 }
@@ -82,11 +137,55 @@ pub fn validate_app_secret(value: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Optional in-memory MaxMind GeoLite2 City & ASN readers.
+#[derive(Clone, Default)]
+pub struct GeoIpState {
+    pub city: Option<Arc<maxminddb::Reader<Vec<u8>>>>,
+    pub asn: Option<Arc<maxminddb::Reader<Vec<u8>>>>,
+}
+
+impl GeoIpState {
+    pub fn from_config(config: &Config) -> Self {
+        let city = open_mmdb(
+            config.geolite_db_path.as_deref(),
+            "geo/GeoLite2-City.mmdb",
+            "GeoIP City",
+        );
+        let asn = open_mmdb(
+            config.geolite_asn_db_path.as_deref(),
+            "geo/GeoLite2-ASN.mmdb",
+            "GeoIP ASN",
+        );
+        Self { city, asn }
+    }
+}
+
+fn open_mmdb(configured: Option<&str>, fallback_rel: &str, label: &str) -> Option<Arc<maxminddb::Reader<Vec<u8>>>> {
+    let explicit = configured.is_some();
+    let candidate = configured.unwrap_or(fallback_rel);
+    if !explicit && !std::path::Path::new(candidate).exists() {
+        return None;
+    }
+    match maxminddb::Reader::open_readfile(candidate) {
+        Ok(reader) => {
+            tracing::info!("loaded {label} database from {candidate}");
+            Some(Arc::new(reader))
+        }
+        Err(err) => {
+            if explicit {
+                tracing::warn!("failed to load {label} database at {candidate}: {err}");
+            }
+            None
+        }
+    }
+}
+
 /// Shared application state passed to Axum handlers.
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
+    pub geoip: GeoIpState,
 }
 
 /// Common paging, search, and sorting query parameters matching Umami API routes.
@@ -198,7 +297,6 @@ impl ApiError {
         Self::with_code(StatusCode::NOT_FOUND, "not-found", message)
     }
 
-    #[allow(dead_code)]
     pub fn payload_too_large(message: impl Into<String>) -> Self {
         Self::with_code(StatusCode::PAYLOAD_TOO_LARGE, "payload-too-large", message)
     }

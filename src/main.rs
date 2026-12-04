@@ -2,11 +2,13 @@ mod admin;
 mod auth;
 mod common;
 mod crypto;
+mod detect;
+mod ingest;
 mod teams;
 mod two_factor;
 mod users;
 
-use std::sync::Arc;
+use std::{net::SocketAddr, sync::Arc};
 
 use axum::{
     Json, Router,
@@ -14,7 +16,7 @@ use axum::{
     http::{HeaderName, Method, header},
     routing::{any, get},
 };
-use common::{ApiError, AppState, Config};
+use common::{ApiError, AppState, Config, GeoIpState};
 use serde_json::{Value, json};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower_http::{
@@ -56,6 +58,7 @@ fn cors_layer() -> CorsLayer {
 
 /// Build the Axum router with Wave 1 modules wired before the 501 API fallback.
 pub fn app(state: AppState) -> Router {
+    let config = Arc::clone(&state.config);
     Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
@@ -65,6 +68,7 @@ pub fn app(state: AppState) -> Router {
         .merge(users::routes())
         .merge(teams::routes())
         .merge(admin::routes())
+        .merge(ingest::routes(&config))
         .route("/api/{*rest}", any(api_not_implemented))
         .layer(cors_layer())
         .layer(TraceLayer::new_for_http())
@@ -227,6 +231,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         db: db.clone(),
         config: Arc::clone(&config),
+        geoip: GeoIpState::from_config(&config),
     };
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
     tracing::info!(
@@ -236,7 +241,7 @@ async fn main() -> anyhow::Result<()> {
         &config.derived_secret[..8]
     );
 
-    axum::serve(listener, app(state))
+    axum::serve(listener, app(state).into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(shutdown_signal())
         .await?;
 
