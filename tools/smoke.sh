@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+set -E
+trap 'echo "✖ smoke.sh failed at line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
 
 BASE=${BASE:-http://127.0.0.1:3000}
 ADMIN_USER=${ADMIN_USER:-admin}
@@ -34,6 +36,19 @@ http_req() {
   code=$(curl "${args[@]}" "${BASE}${path}")
   printf '%s\n%s' "$code" "$(cat "$out")"
   rm -f "$out"
+}
+
+assert_status() {
+  local method=$1 path=$2 auth_hdr=$3 expected=$4 data=${5:-}
+  local res code body
+  res=$(http_req "$method" "$path" "$auth_hdr" "$data")
+  code=$(printf '%s\n' "$res" | sed -n '1p')
+  body=$(printf '%s\n' "$res" | sed '1d')
+  if [[ "$code" != "$expected" ]]; then
+    echo "✖ ${method} ${path} expected HTTP ${expected}, got ${code}: ${body}" >&2
+    return 1
+  fi
+  printf '%s' "$body"
 }
 
 check_ok "/health"
@@ -291,61 +306,57 @@ SQL
     -d "{\"type\":\"event\",\"payload\":{\"website\":\"${W3_SITE_ID}\",\"hostname\":\"w3.example.com\",\"url\":\"/landing\",\"name\":\"signup\",\"data\":{\"tier\":\"pro\"}}}" \
     "${BASE}/api/send" >/dev/null
 
-  stats_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/stats?${QSTR}" "$ADMIN_TOKEN")
-  [[ "$(printf '%s' "$stats_res" | head -n1)" == "200" ]]
-  printf '%s' "$stats_res" | tail -n +2 | jq -e '.pageviews >= 1 and .visitors >= 1 and .comparison != null' >/dev/null
+  stats_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/stats?${QSTR}" "$ADMIN_TOKEN" 200)
+  printf '%s' "$stats_body" | jq -e '.pageviews >= 1 and .visitors >= 1 and .comparison != null' >/dev/null
 
-  pv_q=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/pageviews?${QSTR}&compare=prev" "$ADMIN_TOKEN")
-  [[ "$(printf '%s' "$pv_q" | head -n1)" == "200" ]] && printf '%s' "$pv_q" | tail -n +2 | jq -e '.pageviews | length >= 1' >/dev/null
+  pv_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/pageviews?${QSTR}&compare=prev" "$ADMIN_TOKEN" 200)
+  printf '%s' "$pv_body" | jq -e '.pageviews | length >= 1' >/dev/null
 
   for mtype in path browser channel; do
-    mres=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/metrics?${QSTR}&type=${mtype}" "$ADMIN_TOKEN")
-    [[ "$(printf '%s' "$mres" | head -n1)" == "200" ]] && printf '%s' "$mres" | tail -n +2 | jq -e 'length >= 1' >/dev/null
+    m_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/metrics?${QSTR}&type=${mtype}" "$ADMIN_TOKEN" 200)
+    printf '%s' "$m_body" | jq -e 'length >= 1' >/dev/null
   done
 
-  exp_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/metrics/expanded?${QSTR}&type=browser" "$ADMIN_TOKEN")
-  [[ "$(printf '%s' "$exp_res" | head -n1)" == "200" ]]
-  bd_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/breakdown?${QSTR}&fields=path,browser" "$ADMIN_TOKEN")
-  [[ "$(printf '%s' "$bd_res" | head -n1)" == "200" ]]
-  act_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/active" "$ADMIN_TOKEN")
-  [[ "$(printf '%s' "$act_res" | head -n1)" == "200" ]] && printf '%s' "$act_res" | tail -n +2 | jq -e '.visitors >= 1' >/dev/null
-  dr_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/daterange" "$ADMIN_TOKEN")
-  [[ "$(printf '%s' "$dr_res" | head -n1)" == "200" ]]
-  val_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/values?${QSTR}&type=browser" "$ADMIN_TOKEN")
-  [[ "$(printf '%s' "$val_res" | head -n1)" == "200" ]]
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/metrics/expanded?${QSTR}&type=browser" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/breakdown?${QSTR}&fields=path,browser" "$ADMIN_TOKEN" 200 >/dev/null
+  act_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/active" "$ADMIN_TOKEN" 200)
+  printf '%s' "$act_body" | jq -e '.visitors >= 1' >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/daterange" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/values?${QSTR}&type=browser" "$ADMIN_TOKEN" 200 >/dev/null
 
   # Sessions & Events & EAV
-  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/sessions?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/sessions/stats?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/sessions/weekly?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/events?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/events/series?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/event-data/events?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/session-data/properties?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/sessions?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/sessions/stats?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/sessions/weekly?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/events?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/events/series?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/event-data/events?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/session-data/properties?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
 
   # Export base64 ZIP signature check
-  zip_b64=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/export?${QSTR}" "$ADMIN_TOKEN" | tail -n +2 | jq -r '.zip')
+  export_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/export?${QSTR}" "$ADMIN_TOKEN" 200)
+  zip_b64=$(printf '%s' "$export_body" | jq -r '.zip')
   [[ -n "$zip_b64" && "$zip_b64" != "null" ]]
   zip_tmp=$(mktemp)
-  printf '%s' "$zip_b64" | base64 -d > "$zip_tmp" 2>/dev/null || printf '%s' "$zip_b64" | base64 --decode > "$zip_tmp"
+  printf '%s' "$zip_b64" | base64 -d > "$zip_tmp" 2>/dev/null || printf '%s' "$zip_b64" | base64 -D > "$zip_tmp"
   [[ "$(head -c 2 "$zip_tmp")" == "PK" ]]
   rm -f "$zip_tmp"
 
   # Annotations, Segments, Links, Pixels, Boards, Dashboard, Public Share token
-  ann_res=$(http_req POST "/api/websites/${W3_SITE_ID}/annotations" "$ADMIN_TOKEN" '{"date":"2026-12-04T00:00:00Z","allDay":true,"note":"v1.0 launch"}')
-  ANN_ID=$(printf '%s' "$ann_res" | tail -n +2 | jq -r '.id')
+  ann_body=$(assert_status POST "/api/websites/${W3_SITE_ID}/annotations" "$ADMIN_TOKEN" 200 '{"date":"2026-12-04T00:00:00Z","allDay":true,"note":"v1.0 launch"}')
+  ANN_ID=$(printf '%s' "$ann_body" | jq -r '.id')
   [[ -n "$ANN_ID" && "$ANN_ID" != "null" ]]
-  seg_res=$(http_req POST "/api/websites/${W3_SITE_ID}/segments" "$ADMIN_TOKEN" '{"type":"segment","name":"Pro browsers","parameters":{"browser":"eq.chrome"}}')
-  SEG_ID=$(printf '%s' "$seg_res" | tail -n +2 | jq -r '.id')
+  seg_body=$(assert_status POST "/api/websites/${W3_SITE_ID}/segments" "$ADMIN_TOKEN" 200 '{"type":"segment","name":"Pro browsers","parameters":{"browser":"eq.chrome"}}')
+  SEG_ID=$(printf '%s' "$seg_body" | jq -r '.id')
   [[ -n "$SEG_ID" && "$SEG_ID" != "null" ]]
 
-  lnk_res=$(http_req POST "/api/links" "$ADMIN_TOKEN" '{"name":"Promo","url":"https://venus.example.com"}')
-  LNK_ID=$(printf '%s' "$lnk_res" | tail -n +2 | jq -r '.id')
-  pxl_res=$(http_req POST "/api/pixels" "$ADMIN_TOKEN" '{"name":"Newsletter"}')
-  PXL_ID=$(printf '%s' "$pxl_res" | tail -n +2 | jq -r '.id')
-  brd_res=$(http_req POST "/api/boards" "$ADMIN_TOKEN" "{\"name\":\"Exec\",\"type\":\"mixed\",\"parameters\":{\"websiteId\":\"${W3_SITE_ID}\"}}")
-  BRD_ID=$(printf '%s' "$brd_res" | tail -n +2 | jq -r '.id')
-  [[ "$(http_req POST "/api/dashboard" "$ADMIN_TOKEN" '{"name":"My Dashboard","parameters":{"layout":[]}}' | head -n1)" == "200" ]]
+  lnk_body=$(assert_status POST "/api/links" "$ADMIN_TOKEN" 200 '{"name":"Promo","url":"https://venus.example.com"}')
+  LNK_ID=$(printf '%s' "$lnk_body" | jq -r '.id')
+  pxl_body=$(assert_status POST "/api/pixels" "$ADMIN_TOKEN" 200 '{"name":"Newsletter"}')
+  PXL_ID=$(printf '%s' "$pxl_body" | jq -r '.id')
+  brd_body=$(assert_status POST "/api/boards" "$ADMIN_TOKEN" 200 "{\"name\":\"Exec\",\"type\":\"mixed\",\"parameters\":{\"websiteId\":\"${W3_SITE_ID}\"}}")
+  BRD_ID=$(printf '%s' "$brd_body" | jq -r '.id')
+  assert_status POST "/api/dashboard" "$ADMIN_TOKEN" 200 '{"name":"My Dashboard","parameters":{"layout":[]}}' >/dev/null
 
   share_pub=$(curl -sf "${BASE}/api/share/${W3_SHARE_SLUG}")
   SHARE_TOKEN=$(printf '%s' "$share_pub" | jq -r '.token')
@@ -355,13 +366,13 @@ SQL
   echo "✔ Wave 3 analytics, sessions, events, export ZIP, annotations, segments, entities & share token -> 200"
 
   # Cleanup created Wave 3 API entities + Wave 2 seeded entities
-  [[ "$(http_req DELETE "/api/websites/${W3_SITE_ID}/annotations/${ANN_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req DELETE "/api/websites/${W3_SITE_ID}/segments/${SEG_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req POST "/api/websites/${W3_SITE_ID}/reset" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req DELETE "/api/websites/${W3_SITE_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req DELETE "/api/links/${LNK_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req DELETE "/api/pixels/${PXL_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
-  [[ "$(http_req DELETE "/api/boards/${BRD_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  assert_status DELETE "/api/websites/${W3_SITE_ID}/annotations/${ANN_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status DELETE "/api/websites/${W3_SITE_ID}/segments/${SEG_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status POST "/api/websites/${W3_SITE_ID}/reset" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status DELETE "/api/websites/${W3_SITE_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status DELETE "/api/links/${LNK_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status DELETE "/api/pixels/${PXL_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status DELETE "/api/boards/${BRD_ID}" "$ADMIN_TOKEN" 200 >/dev/null
 
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 >/dev/null <<SQL
     DELETE FROM event_data WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
