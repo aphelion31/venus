@@ -39,6 +39,7 @@ pub struct Config {
     pub tracker_script_names: Vec<String>,
     pub collect_api_endpoint: Option<String>,
     pub mcp_enabled: bool,
+    pub web_dir: String,
 }
 
 fn env_flag(name: &str) -> bool {
@@ -113,6 +114,7 @@ impl Config {
             tracker_script_names: env_csv("TRACKER_SCRIPT_NAME"),
             collect_api_endpoint: env_first(&["COLLECT_API_ENDPOINT"]),
             mcp_enabled: env_flag("MCP_ENABLED"),
+            web_dir: env_first(&["WEB_DIR"]).unwrap_or_else(|| "web/build/client".to_string()),
         })
     }
 }

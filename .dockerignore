@@ -4,6 +4,8 @@ target/
 .env.*
 !.env.example
 web/node_modules/
+web/build/
+web/.react-router/
 web/**/node_modules/
 web/**/build/
 web/**/.react-router/

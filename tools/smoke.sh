@@ -478,7 +478,18 @@ SQL
   echo "✔ Verified DB telemetry rows & cleaned up smoke entities"
 fi
 
-# 10. Unported endpoint fallback
+# 10. Static SPA serving check (when built client assets exist or SPA_CHECK=1)
+if [[ -f web/build/client/index.html || "${SPA_CHECK:-0}" == "1" ]]; then
+  spa_ct=$(curl -sf -o /dev/null -w '%{content_type}' "${BASE}/")
+  [[ "$spa_ct" == text/html* ]]
+  dash_ct=$(curl -sf -o /dev/null -w '%{content_type}' "${BASE}/dashboard")
+  [[ "$dash_ct" == text/html* ]]
+  mark_ct=$(curl -sf -o /dev/null -w '%{content_type}' "${BASE}/venus-mark.svg")
+  [[ "$mark_ct" == image/svg+xml* ]]
+  echo "✔ Static SPA & brand asset serving -> 200"
+fi
+
+# 11. Unported endpoint fallback
 res=$(http_req GET "/api/unimplemented")
 code=$(printf '%s' "$res" | head -n1)
 body=$(printf '%s' "$res" | tail -n +2)

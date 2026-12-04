@@ -28,7 +28,7 @@ Decision: Port all PostgreSQL-backed routes across Waves 0-6:
 - Wave 3 (`VNS-004`): Websites, Stats, Pageviews, Metrics, Breakdown, Sessions, Events, Pivots, Annotations, Segments, Reports, Boards, Links, Pixels, Shares, Export.
 - Wave 4 (`VNS-005`): Funnels, Goals, Retention, Attribution, Journeys, Revenue, UTM, Performance (CWV).
 - Wave 5 (`VNS-006`): Session Replays, Heatmaps, Error Tracking, MCP (`/mcp`), Legacy `/compat/api/*`.
-- Wave 6 (`VNS-007`): React Router v8 SPA (`web/`), `rust-anything app record` / `app replay` HTTP parity suite, Retina screenshots, benchmarks, and `v0.1.0` release.
+- Wave 6 (`VNS-007`): React Router v8 SPA (`web/`), HTTP parity suite, Retina screenshots, demo media, benchmarks, and `v1.0.0` release.
 Consequences: Incremental, testable delivery per wave with clean PR checkpoints.
 
 ## ADR-005: Auth, crypto compatibility, and equivalence bar

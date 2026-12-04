@@ -29,7 +29,7 @@ sha2 = "0.10"
 sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "chrono", "json", "uuid"] }
 tokio = { version = "1", features = ["full"] }
 totp-rs = { version = "5", features = ["qr", "gen_secret"] }
-tower-http = { version = "0.6", features = ["trace", "cors"] }
+tower-http = { version = "0.6", features = ["trace", "cors", "fs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 typenum = "1"
