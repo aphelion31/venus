@@ -1,0 +1,27 @@
+# Whole-App Port Map (`umami` -> `venus`)
+
+Goal: Rewrite [Umami v3.5.1](https://github.com/umami-software/umami) (`../umami` @ `71b7be542`) into a standalone PostgreSQL-only Rust (`axum` + `sqlx`) binary + static React Router v8 SPA (`venus`), keeping `../umami` strictly read-only as reference.
+
+- Decisions index: [DECISIONS.md](DECISIONS.md) (`ADR-001` .. `ADR-006`)
+- Domain glossary: [GLOSSARY.md](GLOSSARY.md)
+- Primary-source research: [research/](research/)
+- Checkpoint handoff: [HANDOFF.md](HANDOFF.md)
+
+## Wave Status
+
+| Wave | Branch | Scope | Target files | State | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Wave 0 | `VNS-001/chore-repo-bootstrap` | Repo tooling, GitHub setup, docs, `rust/` plan & research, migrations (`0001_schema`, `0002_venus_compat`), crypto parity, Axum skeleton (`/health`, `/ready`, `/api/heartbeat`), Docker, `tools/smoke.sh` | `src/{main,common,crypto}.rs`, `migrations/*.sql`, `docker/`, `docs/`, `rust/` | `done` | Binary compiles, `clippy -D warnings` clean, Node-verified crypto unit tests pass, Postgres migration + HTTP smoke verified |
+| Wave 1 | `VNS-002/feat-auth-users-teams` | Auth (`/api/auth/*`), 2FA (`/api/2fa/*`), Me & API keys (`/api/me/*`), Users (`/api/users/*`), Teams (`/api/teams/*`), Admin (`/api/admin/*`) | `src/{auth,two_factor,api_keys,users,teams,admin}.rs` | `open` | 30 routes |
+| Wave 2 | `VNS-003/feat-ingest-and-geoip` | Ingestion (`/api/send`, `/api/batch`), short links (`/q/:slug`), tracking pixels (`/p/:slug`), GeoIP (`maxminddb`), UA/bot detect, `/script.js`, `/recorder.js` | `src/{detect,geo,ingest}.rs` | `open` | Collection hot path + tracker scripts |
+| Wave 3 | `VNS-004/feat-core-analytics` | Websites, Stats, Pageviews, Metrics, Breakdown, Sessions, Events, Pivots, Annotations, Segments, Reports, Boards, Links, Pixels, Shares, Export | `src/{websites,analytics,sessions,events,pivots,links,pixels,boards,shares,export}.rs` | `open` | ~70 routes |
+| Wave 4 | `VNS-005/feat-product-analytics` | Funnels, Goals, Retention, Attribution, Journeys, Revenue, UTM, Performance (CWV) | `src/{funnels,goals,retention,attribution,journeys,revenue,utm,performance}.rs` | `open` | ~27 routes |
+| Wave 5 | `VNS-006/feat-replay-errors-mcp` | Session Replays, Heatmaps, Error Tracking, MCP (`/mcp`), Legacy `/compat/api/*`, Realtime | `src/{replays,heatmaps,errors,mcp,compat}.rs` | `open` | ~20 routes |
+| Wave 6 | `VNS-007/feat-web-spa-and-parity` | React Router v8 + Tailwind v4 SPA (`web/`), `rust-anything app record` / `app replay` HTTP parity, Retina screenshots, benchmarks, `v0.1.0` release | `web/`, `rust/app-cases/`, `docs/screenshots/`, `README.md` | `open` | Pure-Rust single binary + static SPA |
+
+## Out of Scope (`ADR-002`)
+
+- ClickHouse (`@clickhouse/client`) and Kafka (`kafkajs`) pipelines
+- Redis (`redis`) external cache / session store
+- `CLOUD_MODE` gateway headers and `/api/scripts/telemetry` (`/telemetry.js`) phone-home
+- Next.js SSR server runtime

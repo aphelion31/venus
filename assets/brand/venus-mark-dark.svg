@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="Venus mark dark">
+  <defs>
+    <linearGradient id="venus-orb-dark" x1="28" y1="16" x2="100" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD06B"/>
+      <stop offset="55%" stop-color="#E5A93B"/>
+      <stop offset="100%" stop-color="#C4742E"/>
+    </linearGradient>
+    <linearGradient id="venus-ring-dark" x1="18" y1="68" x2="110" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD06B" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#E5A93B"/>
+      <stop offset="100%" stop-color="#FFD06B" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="48" r="30" fill="url(#venus-orb-dark)"/>
+  <ellipse cx="64" cy="48" rx="46" ry="13" transform="rotate(-18 64 48)" stroke="url(#venus-ring-dark)" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M64 78V114M49 96H79" stroke="#E5A93B" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="54" cy="38" r="7" fill="#FFF8E6" fill-opacity="0.42"/>
+</svg>
