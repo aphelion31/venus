@@ -267,27 +267,117 @@ SQL
     echo "✔ MaxMind GeoLite2 City lookup 8.8.8.8 -> country=${country}"
   fi
 
-  # Verify persisted rows and clean up
+  # Verify persisted rows
   rev_cnt=$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM revenue WHERE website_id = '${SMOKE_SITE_ID}';")
   rep_cnt=$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM session_replay WHERE website_id = '${SMOKE_SITE_ID}';")
   err_cnt=$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM error_event WHERE website_id = '${SMOKE_SITE_ID}';")
   [[ "$rev_cnt" -ge 1 && "$rep_cnt" -ge 1 && "$err_cnt" -ge 1 ]]
 
+  # 9f. Wave 3 Core Analytics, Sessions, Events, Entities, Shares, Export
+  NOW_MS=$(($(date +%s) * 1000))
+  START_MS=$((NOW_MS - 3600000))
+  END_MS=$((NOW_MS + 60000))
+  QSTR="startAt=${START_MS}&endAt=${END_MS}&unit=hour&timezone=UTC"
+
+  # Create website via API & share
+  w3_site_res=$(http_req POST "/api/websites" "$ADMIN_TOKEN" "{\"name\":\"W3 Smoke\",\"domain\":\"w3.example.com\",\"shareId\":\"${SMOKE_SHARE:-w3share$(date +%s)}\"}")
+  [[ "$(printf '%s' "$w3_site_res" | head -n1)" == "200" ]]
+  W3_SITE_ID=$(printf '%s' "$w3_site_res" | tail -n +2 | jq -r '.id')
+  W3_SHARE_SLUG=$(printf '%s' "$w3_site_res" | tail -n +2 | jq -r '.shareId')
+  curl -sf -X POST -H "Content-Type: application/json" -A "$BROWSER_UA" \
+    -d "{\"type\":\"event\",\"payload\":{\"website\":\"${W3_SITE_ID}\",\"hostname\":\"w3.example.com\",\"url\":\"https://w3.example.com/landing?utm_source=hn\",\"title\":\"Home\",\"screen\":\"1440x900\"}}" \
+    "${BASE}/api/send" >/dev/null
+  curl -sf -X POST -H "Content-Type: application/json" -A "$BROWSER_UA" \
+    -d "{\"type\":\"event\",\"payload\":{\"website\":\"${W3_SITE_ID}\",\"hostname\":\"w3.example.com\",\"url\":\"/landing\",\"name\":\"signup\",\"data\":{\"tier\":\"pro\"}}}" \
+    "${BASE}/api/send" >/dev/null
+
+  stats_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/stats?${QSTR}" "$ADMIN_TOKEN")
+  [[ "$(printf '%s' "$stats_res" | head -n1)" == "200" ]]
+  printf '%s' "$stats_res" | tail -n +2 | jq -e '.pageviews >= 1 and .visitors >= 1 and .comparison != null' >/dev/null
+
+  pv_q=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/pageviews?${QSTR}&compare=prev" "$ADMIN_TOKEN")
+  [[ "$(printf '%s' "$pv_q" | head -n1)" == "200" ]] && printf '%s' "$pv_q" | tail -n +2 | jq -e '.pageviews | length >= 1' >/dev/null
+
+  for mtype in path browser channel; do
+    mres=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/metrics?${QSTR}&type=${mtype}" "$ADMIN_TOKEN")
+    [[ "$(printf '%s' "$mres" | head -n1)" == "200" ]] && printf '%s' "$mres" | tail -n +2 | jq -e 'length >= 1' >/dev/null
+  done
+
+  exp_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/metrics/expanded?${QSTR}&type=browser" "$ADMIN_TOKEN")
+  [[ "$(printf '%s' "$exp_res" | head -n1)" == "200" ]]
+  bd_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/breakdown?${QSTR}&fields=path,browser" "$ADMIN_TOKEN")
+  [[ "$(printf '%s' "$bd_res" | head -n1)" == "200" ]]
+  act_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/active" "$ADMIN_TOKEN")
+  [[ "$(printf '%s' "$act_res" | head -n1)" == "200" ]] && printf '%s' "$act_res" | tail -n +2 | jq -e '.visitors >= 1' >/dev/null
+  dr_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/daterange" "$ADMIN_TOKEN")
+  [[ "$(printf '%s' "$dr_res" | head -n1)" == "200" ]]
+  val_res=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/values?${QSTR}&type=browser" "$ADMIN_TOKEN")
+  [[ "$(printf '%s' "$val_res" | head -n1)" == "200" ]]
+
+  # Sessions & Events & EAV
+  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/sessions?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/sessions/stats?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/sessions/weekly?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/events?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/events/series?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/event-data/events?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req GET "/api/websites/${SMOKE_SITE_ID}/session-data/properties?${QSTR}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+
+  # Export base64 ZIP signature check
+  zip_b64=$(http_req GET "/api/websites/${SMOKE_SITE_ID}/export?${QSTR}" "$ADMIN_TOKEN" | tail -n +2 | jq -r '.zip')
+  [[ -n "$zip_b64" && "$zip_b64" != "null" ]]
+  zip_tmp=$(mktemp)
+  printf '%s' "$zip_b64" | base64 -d > "$zip_tmp" 2>/dev/null || printf '%s' "$zip_b64" | base64 --decode > "$zip_tmp"
+  [[ "$(head -c 2 "$zip_tmp")" == "PK" ]]
+  rm -f "$zip_tmp"
+
+  # Annotations, Segments, Links, Pixels, Boards, Dashboard, Public Share token
+  ann_res=$(http_req POST "/api/websites/${W3_SITE_ID}/annotations" "$ADMIN_TOKEN" '{"date":"2026-12-04T00:00:00Z","allDay":true,"note":"v1.0 launch"}')
+  ANN_ID=$(printf '%s' "$ann_res" | tail -n +2 | jq -r '.id')
+  [[ -n "$ANN_ID" && "$ANN_ID" != "null" ]]
+  seg_res=$(http_req POST "/api/websites/${W3_SITE_ID}/segments" "$ADMIN_TOKEN" '{"type":"segment","name":"Pro browsers","parameters":{"browser":"eq.chrome"}}')
+  SEG_ID=$(printf '%s' "$seg_res" | tail -n +2 | jq -r '.id')
+  [[ -n "$SEG_ID" && "$SEG_ID" != "null" ]]
+
+  lnk_res=$(http_req POST "/api/links" "$ADMIN_TOKEN" '{"name":"Promo","url":"https://venus.example.com"}')
+  LNK_ID=$(printf '%s' "$lnk_res" | tail -n +2 | jq -r '.id')
+  pxl_res=$(http_req POST "/api/pixels" "$ADMIN_TOKEN" '{"name":"Newsletter"}')
+  PXL_ID=$(printf '%s' "$pxl_res" | tail -n +2 | jq -r '.id')
+  brd_res=$(http_req POST "/api/boards" "$ADMIN_TOKEN" "{\"name\":\"Exec\",\"type\":\"mixed\",\"parameters\":{\"websiteId\":\"${W3_SITE_ID}\"}}")
+  BRD_ID=$(printf '%s' "$brd_res" | tail -n +2 | jq -r '.id')
+  [[ "$(http_req POST "/api/dashboard" "$ADMIN_TOKEN" '{"name":"My Dashboard","parameters":{"layout":[]}}' | head -n1)" == "200" ]]
+
+  share_pub=$(curl -sf "${BASE}/api/share/${W3_SHARE_SLUG}")
+  SHARE_TOKEN=$(printf '%s' "$share_pub" | jq -r '.token')
+  [[ -n "$SHARE_TOKEN" && "$SHARE_TOKEN" != "null" ]]
+  share_stats_code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-umami-share-token: ${SHARE_TOKEN}" "${BASE}/api/websites/${W3_SITE_ID}/stats?${QSTR}")
+  [[ "$share_stats_code" == "200" ]]
+  echo "✔ Wave 3 analytics, sessions, events, export ZIP, annotations, segments, entities & share token -> 200"
+
+  # Cleanup created Wave 3 API entities + Wave 2 seeded entities
+  [[ "$(http_req DELETE "/api/websites/${W3_SITE_ID}/annotations/${ANN_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req DELETE "/api/websites/${W3_SITE_ID}/segments/${SEG_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req POST "/api/websites/${W3_SITE_ID}/reset" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req DELETE "/api/websites/${W3_SITE_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req DELETE "/api/links/${LNK_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req DELETE "/api/pixels/${PXL_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+  [[ "$(http_req DELETE "/api/boards/${BRD_ID}" "$ADMIN_TOKEN" | head -n1)" == "200" ]]
+
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 >/dev/null <<SQL
-    DELETE FROM event_data WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM revenue WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM session_data WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM session_link WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM session_replay WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM heatmap_event WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM error_event WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM error_issue WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM error_rate_limit WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM website_event WHERE website_id IN ('${SMOKE_SITE_ID}', '${SMOKE_LINK_ID}', '${SMOKE_PIXEL_ID}');
-    DELETE FROM session WHERE website_id IN ('${SMOKE_SITE_ID}', '${SMOKE_LINK_ID}', '${SMOKE_PIXEL_ID}');
-    DELETE FROM website WHERE website_id = '${SMOKE_SITE_ID}';
-    DELETE FROM link WHERE link_id = '${SMOKE_LINK_ID}';
-    DELETE FROM pixel WHERE pixel_id = '${SMOKE_PIXEL_ID}';
+    DELETE FROM event_data WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM revenue WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM session_data WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM session_link WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM session_replay WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM heatmap_event WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM error_event WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM error_issue WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM error_rate_limit WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM website_event WHERE website_id IN ('${SMOKE_SITE_ID}', '${SMOKE_LINK_ID}', '${SMOKE_PIXEL_ID}', '${W3_SITE_ID}');
+    DELETE FROM session WHERE website_id IN ('${SMOKE_SITE_ID}', '${SMOKE_LINK_ID}', '${SMOKE_PIXEL_ID}', '${W3_SITE_ID}');
+    DELETE FROM website WHERE website_id IN ('${SMOKE_SITE_ID}', '${W3_SITE_ID}');
+    DELETE FROM link WHERE link_id IN ('${SMOKE_LINK_ID}', '${LNK_ID}');
+    DELETE FROM pixel WHERE pixel_id IN ('${SMOKE_PIXEL_ID}', '${PXL_ID}');
 SQL
   echo "✔ Verified DB telemetry rows & cleaned up smoke entities"
 fi

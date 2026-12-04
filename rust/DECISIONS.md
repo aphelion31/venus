@@ -45,3 +45,13 @@ Status: accepted (2026-12-04)
 Context: Sibling repos (`saturn`, `pulsar`, `orbit`, `nova`, `polaris`) enforce `develop`/`master`, `<PREFIX>-NNN/<type>-<description>` branches, Conventional Commits without AI co-author lines, and CI gates (`fmt`, `clippy -D warnings`, `cargo test`, `tools/smoke.sh`).
 Decision: Use prefix `VNS-NNN`, target `aphelion31/venus` (`develop` default branch), replicate `.githooks/`, `scripts/`, `.github/workflows/`, `docs/`, and README conventions, and stop for user review at each wave checkpoint.
 Consequences: Consistent engineering workflow and CI verification across all waves.
+
+## ADR-007: Logo-matched Copperplate Antique Gold UI Theme (`#C89228`)
+Status: accepted (2026-12-04)
+Context: User requested that Venus's UI theme color match the copperplate squircle Venus logo (`assets/brand/venus-mark.svg`, primary `#C89228`, ivory `#F5EFE4`, obsidian `#0A0A0A`) while preserving Umami's layout structure, typography, cards, tables, and charts.
+Decision: Theme the Wave 6 React Router v8 + Tailwind v4 SPA (`web/`) around the logo palette:
+- Primary brand / accent: `#C89228` (hover `#B37E1E`, active `#966615`, highlight `#DFAB3F`, subtle tint `rgba(200, 146, 40, 0.14)`).
+- Light theme: canvas `#FAF7F1`, card `#FFFFFF`, muted `#F5EFE4`, border `#E7DFCE`, ink `#14120F` / `#5C5447`.
+- Dark theme: canvas `#0D0C0A`, card `#151310`, muted `#1E1B16`, border `#2C2720`, ink `#F5EFE4` / `#B8AE9C`.
+- Data visualization series: Antique Gold `#C89228` primary (pageviews/series 1) paired with `#8F6518` / `#E3B963` secondary (visitors/series 2) and muted copper-slate categorical tones, keeping full contrast accessibility across light and dark modes.
+Consequences: Cohesive visual identity between README, copperplate app icon, charts, and web UI in Wave 6 screenshots and demo media.

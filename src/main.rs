@@ -1,12 +1,17 @@
 mod admin;
+mod analytics;
 mod auth;
 mod common;
 mod crypto;
 mod detect;
+mod entities;
+mod filters;
 mod ingest;
+mod sessions_events;
 mod teams;
 mod two_factor;
 mod users;
+mod websites;
 
 use std::{net::SocketAddr, sync::Arc};
 
@@ -68,6 +73,10 @@ pub fn app(state: AppState) -> Router {
         .merge(users::routes())
         .merge(teams::routes())
         .merge(admin::routes())
+        .merge(websites::routes())
+        .merge(analytics::routes())
+        .merge(sessions_events::routes())
+        .merge(entities::routes())
         .merge(ingest::routes(&config))
         .route("/api/{*rest}", any(api_not_implemented))
         .layer(cors_layer())

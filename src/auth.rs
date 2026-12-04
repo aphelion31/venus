@@ -38,9 +38,7 @@ pub const PERM_ALL: &str = "all";
 pub const PERM_WEBSITE_CREATE: &str = "website:create";
 pub const PERM_WEBSITE_UPDATE: &str = "website:update";
 pub const PERM_WEBSITE_DELETE: &str = "website:delete";
-#[allow(dead_code)]
 pub const PERM_WEBSITE_TRANSFER_TO_TEAM: &str = "website:transfer-to-team";
-#[allow(dead_code)]
 pub const PERM_WEBSITE_TRANSFER_TO_USER: &str = "website:transfer-to-user";
 pub const PERM_TEAM_CREATE: &str = "team:create";
 pub const PERM_TEAM_UPDATE: &str = "team:update";
@@ -550,7 +548,6 @@ pub async fn can_delete_team_user(
     can_update_team(db, auth, team_id).await
 }
 
-#[allow(dead_code)]
 pub async fn can_view_website(db: &PgPool, auth: &AuthContext, website_id: Uuid) -> Result<bool, ApiError> {
     if let Some(user) = auth.user.as_ref() {
         if user.is_admin {
@@ -586,7 +583,6 @@ pub async fn can_view_website(db: &PgPool, auth: &AuthContext, website_id: Uuid)
     Ok(false)
 }
 
-#[allow(dead_code)]
 pub async fn can_update_website(db: &PgPool, auth: &AuthContext, website_id: Uuid) -> Result<bool, ApiError> {
     let Some(user) = auth.user.as_ref() else {
         return Ok(false);
@@ -616,7 +612,6 @@ pub async fn can_update_website(db: &PgPool, auth: &AuthContext, website_id: Uui
     Ok(false)
 }
 
-#[allow(dead_code)]
 pub async fn can_delete_website(db: &PgPool, auth: &AuthContext, website_id: Uuid) -> Result<bool, ApiError> {
     let Some(user) = auth.user.as_ref() else {
         return Ok(false);
