@@ -19,7 +19,7 @@ mod two_factor;
 mod users;
 mod websites;
 
-use std::{net::SocketAddr, sync::Arc};
+use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 use axum::{
     Json, Router,
@@ -32,6 +32,7 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower_http::{
     cors::{Any, CorsLayer},
+    services::{ServeDir, ServeFile},
     trace::TraceLayer,
 };
 use uuid::Uuid;
@@ -67,9 +68,11 @@ fn cors_layer() -> CorsLayer {
         .allow_headers(headers)
 }
 
-/// Build the Axum router with Wave 1 modules wired before the 501 API fallback.
+/// Build the Axum router with API routes, ingestion, MCP, and static SPA fallback.
 pub fn app(state: AppState) -> Router {
     let config = Arc::clone(&state.config);
+    let web_dir = PathBuf::from(&config.web_dir);
+    let spa = ServeDir::new(&web_dir).fallback(ServeFile::new(web_dir.join("index.html")));
     Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
@@ -91,6 +94,7 @@ pub fn app(state: AppState) -> Router {
         .merge(mcp_compat::routes())
         .merge(ingest::routes(&config))
         .route("/api/{*rest}", any(api_not_implemented))
+        .fallback_service(spa)
         .layer(cors_layer())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
@@ -256,9 +260,10 @@ async fn main() -> anyhow::Result<()> {
     };
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
     tracing::info!(
-        "venus listening on {} (WEB_URL={}, secret_id={})",
+        "venus listening on {} (WEB_URL={}, WEB_DIR={}, secret_id={})",
         config.bind,
         config.web_url,
+        config.web_dir,
         &config.derived_secret[..8]
     );
 
@@ -304,6 +309,7 @@ mod tests {
             tracker_script_names: vec!["/custom.js".to_string()],
             collect_api_endpoint: Some("/api/collect".to_string()),
             mcp_enabled: true,
+            web_dir: "web/build/client".to_string(),
         };
         let _router = app(AppState {
             db: pool,

@@ -581,6 +581,7 @@ mod tests {
             tracker_script_names: Vec::new(),
             collect_api_endpoint: None,
             mcp_enabled: false,
+            web_dir: "web/build/client".to_string(),
         }
     }
 
