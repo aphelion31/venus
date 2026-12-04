@@ -361,7 +361,10 @@ SQL
   share_pub=$(curl -sf "${BASE}/api/share/${W3_SHARE_SLUG}")
   SHARE_TOKEN=$(printf '%s' "$share_pub" | jq -r '.token')
   [[ -n "$SHARE_TOKEN" && "$SHARE_TOKEN" != "null" ]]
-  share_stats_code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-umami-share-token: ${SHARE_TOKEN}" "${BASE}/api/websites/${W3_SITE_ID}/stats?${QSTR}")
+  share_stats_code=$(curl -s -o /dev/null -w '%{http_code}' \
+    -H "x-umami-share-token: ${SHARE_TOKEN}" \
+    -H "x-umami-share-context: 1" \
+    "${BASE}/api/websites/${W3_SITE_ID}/stats?${QSTR}")
   [[ "$share_stats_code" == "200" ]]
   echo "✔ Wave 3 analytics, sessions, events, export ZIP, annotations, segments, entities & share token -> 200"
 

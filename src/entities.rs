@@ -1040,6 +1040,7 @@ async fn resolve_share_slug(State(state): State<AppState>, Path(slug): Path<Stri
                 json!({
                     "type": SHARE_TOKEN_TYPE,
                     "shareId": share.id,
+                    "shareType": SHARE_WEBSITE,
                     "websiteId": row.0,
                     "parameters": share.parameters,
                 }),
@@ -1081,6 +1082,7 @@ async fn resolve_share_slug(State(state): State<AppState>, Path(slug): Path<Stri
                 json!({
                     "type": SHARE_TOKEN_TYPE,
                     "shareId": share.id,
+                    "shareType": SHARE_BOARD,
                     "boardId": row.id,
                     "websiteIds": website_ids,
                     "parameters": share.parameters,

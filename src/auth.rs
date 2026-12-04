@@ -335,6 +335,7 @@ async fn resolve_share_token(state: &AppState, headers: &HeaderMap) -> Option<Va
     let entity_id_str = claims
         .get("boardId")
         .or_else(|| claims.get("websiteId"))
+        .or_else(|| claims.get("entityId"))
         .and_then(Value::as_str)?;
     let entity_id = Uuid::parse_str(entity_id_str).ok()?;
 
