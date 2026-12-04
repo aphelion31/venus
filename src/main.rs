@@ -6,7 +6,10 @@ mod crypto;
 mod detect;
 mod entities;
 mod filters;
+mod funnels_goals;
 mod ingest;
+mod retention_journeys;
+mod revenue_utm_perf;
 mod sessions_events;
 mod teams;
 mod two_factor;
@@ -77,6 +80,9 @@ pub fn app(state: AppState) -> Router {
         .merge(analytics::routes())
         .merge(sessions_events::routes())
         .merge(entities::routes())
+        .merge(funnels_goals::routes())
+        .merge(retention_journeys::routes())
+        .merge(revenue_utm_perf::routes())
         .merge(ingest::routes(&config))
         .route("/api/{*rest}", any(api_not_implemented))
         .layer(cors_layer())
