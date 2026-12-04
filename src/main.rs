@@ -6,6 +6,7 @@ mod crypto;
 mod detect;
 mod entities;
 mod errors_realtime;
+mod favicon;
 mod filters;
 mod funnels_goals;
 mod ingest;
@@ -83,6 +84,7 @@ pub fn app(state: AppState) -> Router {
         .merge(teams::routes())
         .merge(admin::routes())
         .merge(websites::routes())
+        .merge(favicon::routes())
         .merge(analytics::routes())
         .merge(sessions_events::routes())
         .merge(entities::routes())
