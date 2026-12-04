@@ -14,11 +14,15 @@ axum = "0.8"
 base64 = "0.22"
 bcrypt = "0.17"
 chrono = { version = "0.4", features = ["serde"] }
+flate2 = "1"
 hex = "0.4"
 hmac = "0.12"
+ipnet = "2"
 jsonwebtoken = "9"
+maxminddb = "0.24"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 rand = "0.8"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -29,6 +33,7 @@ tower-http = { version = "0.6", features = ["trace", "cors"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 typenum = "1"
+url = "2"
 uuid = { version = "1", features = ["v4", "v5", "v7", "serde"] }
 
 [profile.dev.package.argon2]
