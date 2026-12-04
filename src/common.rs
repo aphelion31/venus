@@ -38,6 +38,7 @@ pub struct Config {
     pub salt_rotation: String,
     pub tracker_script_names: Vec<String>,
     pub collect_api_endpoint: Option<String>,
+    pub mcp_enabled: bool,
 }
 
 fn env_flag(name: &str) -> bool {
@@ -111,6 +112,7 @@ impl Config {
             salt_rotation: env_first(&["SALT_ROTATION"]).unwrap_or_else(|| "month".to_string()),
             tracker_script_names: env_csv("TRACKER_SCRIPT_NAME"),
             collect_api_endpoint: env_first(&["COLLECT_API_ENDPOINT"]),
+            mcp_enabled: env_flag("MCP_ENABLED"),
         })
     }
 }

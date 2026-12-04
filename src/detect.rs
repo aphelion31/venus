@@ -580,6 +580,7 @@ mod tests {
             salt_rotation: "month".to_string(),
             tracker_script_names: Vec::new(),
             collect_api_endpoint: None,
+            mcp_enabled: false,
         }
     }
 

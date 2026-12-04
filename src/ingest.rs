@@ -1117,7 +1117,6 @@ pub fn gzip_json(value: &Value) -> anyhow::Result<Vec<u8>> {
 }
 
 /// Decompress gzip-compressed replay JSON bytes.
-#[allow(dead_code)]
 pub fn gunzip_json(bytes: &[u8]) -> anyhow::Result<Value> {
     let mut decoder = GzDecoder::new(bytes);
     let mut raw = Vec::new();

@@ -5,9 +5,12 @@ mod common;
 mod crypto;
 mod detect;
 mod entities;
+mod errors_realtime;
 mod filters;
 mod funnels_goals;
 mod ingest;
+mod mcp_compat;
+mod replays_heatmaps;
 mod retention_journeys;
 mod revenue_utm_perf;
 mod sessions_events;
@@ -83,6 +86,9 @@ pub fn app(state: AppState) -> Router {
         .merge(funnels_goals::routes())
         .merge(retention_journeys::routes())
         .merge(revenue_utm_perf::routes())
+        .merge(replays_heatmaps::routes())
+        .merge(errors_realtime::routes())
+        .merge(mcp_compat::routes())
         .merge(ingest::routes(&config))
         .route("/api/{*rest}", any(api_not_implemented))
         .layer(cors_layer())
@@ -262,4 +268,47 @@ async fn main() -> anyhow::Result<()> {
 
     db.close().await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn router_builds_without_route_conflicts() {
+        let pool = PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/venus_test")
+            .expect("lazy pool");
+        let cfg = Config {
+            database_url: String::new(),
+            bind: "127.0.0.1:0".to_string(),
+            app_secret: "test-secret".to_string(),
+            derived_secret: crypto::derive_secret("test-secret"),
+            web_url: "http://127.0.0.1:3000".to_string(),
+            db_pool: 5,
+            two_factor_encryption_key: None,
+            disable_login: false,
+            disable_bot_check: false,
+            disable_ip_collection: false,
+            skip_location_headers: false,
+            ignore_ips: Vec::new(),
+            ignore_hostnames: Vec::new(),
+            ignore_asns: Vec::new(),
+            client_ip_header: None,
+            trusted_proxy_presets: Vec::new(),
+            num_proxies: None,
+            trusted_proxies: Vec::new(),
+            geolite_db_path: None,
+            geolite_asn_db_path: None,
+            salt_rotation: "month".to_string(),
+            tracker_script_names: vec!["/custom.js".to_string()],
+            collect_api_endpoint: Some("/api/collect".to_string()),
+            mcp_enabled: true,
+        };
+        let _router = app(AppState {
+            db: pool,
+            config: Arc::new(cfg),
+            geoip: GeoIpState::default(),
+        });
+    }
 }

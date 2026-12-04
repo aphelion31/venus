@@ -407,6 +407,49 @@ SQL
   assert_status DELETE "/api/websites/${SMOKE_SITE_ID}/goals/${GL_ID}" "$ADMIN_TOKEN" 200 >/dev/null
   echo "✔ Wave 4 funnels, goals, retention, attribution, journeys, revenue, utm, performance -> 200"
 
+  # 9h. Wave 5 Replays, Recorder Config, Heatmaps, Errors, Realtime, Compat, MCP
+  rec_pub_off=$(curl -sf "${BASE}/api/websites/${SMOKE_SITE_ID}/recorder")
+  printf '%s' "$rec_pub_off" | jq -e '.enabled == false' >/dev/null
+  assert_status POST "/api/websites/${SMOKE_SITE_ID}" "$ADMIN_TOKEN" 200 '{"replayConfig":{"replayEnabled":true,"heatmapEnabled":true,"sampleRate":1.0}}' >/dev/null
+  rec_pub_on=$(curl -sf "${BASE}/api/websites/${SMOKE_SITE_ID}/recorder")
+  printf '%s' "$rec_pub_on" | jq -e '.enabled == true and .replayEnabled == true and .heatmapEnabled == true' >/dev/null
+
+  replays_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/replays?${QSTR}" "$ADMIN_TOKEN" 200)
+  printf '%s' "$replays_body" | jq -e '.count >= 1' >/dev/null
+  replay_detail=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/replays/${VISIT_ID}" "$ADMIN_TOKEN" 200)
+  printf '%s' "$replay_detail" | jq -e '.events | length >= 1' >/dev/null
+  saved_rp=$(assert_status POST "/api/websites/${SMOKE_SITE_ID}/replays/saved" "$ADMIN_TOKEN" 200 "{\"visitId\":\"${VISIT_ID}\",\"name\":\"Smoke Replay\"}")
+  SAVED_RP_ID=$(printf '%s' "$saved_rp" | jq -r '.id')
+  [[ "$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/replays/saved" "$ADMIN_TOKEN" 200 | jq '.count >= 1')" == "true" ]]
+  assert_status DELETE "/api/websites/${SMOKE_SITE_ID}/replays/saved/${SAVED_RP_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+
+  hm_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/heatmaps?${QSTR}&mode=click" "$ADMIN_TOKEN" 200)
+  printf '%s' "$hm_body" | jq -e '.mode == "click" and (.points | length >= 1)' >/dev/null
+
+  errs_body=$(assert_status GET "/api/websites/${SMOKE_SITE_ID}/errors?${QSTR}" "$ADMIN_TOKEN" 200)
+  printf '%s' "$errs_body" | jq -e '.count >= 1' >/dev/null
+  ISSUE_ID=$(printf '%s' "$errs_body" | jq -r '.data[0].id')
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/errors/stats?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/errors/values?${QSTR}&type=urlPath" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status POST "/api/websites/${SMOKE_SITE_ID}/errors/${ISSUE_ID}" "$ADMIN_TOKEN" 200 '{"status":"resolved"}' >/dev/null
+  assert_status GET "/api/websites/${SMOKE_SITE_ID}/errors/${ISSUE_ID}/events?${QSTR}" "$ADMIN_TOKEN" 200 >/dev/null
+
+  rt_body=$(assert_status GET "/api/realtime/${SMOKE_SITE_ID}" "$ADMIN_TOKEN" 200)
+  printf '%s' "$rt_body" | jq -e '.totals.views >= 1 and .totals.visitors >= 1' >/dev/null
+
+  cmp_rep=$(assert_status POST "/compat/api/reports" "$ADMIN_TOKEN" 200 "{\"websiteId\":\"${SMOKE_SITE_ID}\",\"type\":\"insights\",\"name\":\"Compat Smoke\",\"parameters\":{}}")
+  CMP_ID=$(printf '%s' "$cmp_rep" | jq -r '.id')
+  assert_status GET "/compat/api/websites/${SMOKE_SITE_ID}/reports" "$ADMIN_TOKEN" 200 >/dev/null
+  assert_status DELETE "/compat/api/reports/${CMP_ID}" "$ADMIN_TOKEN" 200 >/dev/null
+
+  if [[ "${MCP_ENABLED:-0}" == "1" ]]; then
+    mcp_init=$(assert_status POST "/mcp" "$ADMIN_TOKEN" 200 '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}')
+    printf '%s' "$mcp_init" | jq -e '.result.serverInfo.name == "venus"' >/dev/null
+    mcp_call=$(assert_status POST "/mcp" "$ADMIN_TOKEN" 200 "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_website_stats\",\"arguments\":{\"websiteId\":\"${SMOKE_SITE_ID}\"}}}")
+    printf '%s' "$mcp_call" | jq -e '.result.content[0].text != null' >/dev/null
+  fi
+  echo "✔ Wave 5 recorder, replays, heatmaps, errors, realtime, compat & mcp -> 200"
+
   # Cleanup created Wave 3 API entities + Wave 2 seeded entities
   assert_status DELETE "/api/websites/${W3_SITE_ID}/annotations/${ANN_ID}" "$ADMIN_TOKEN" 200 >/dev/null
   assert_status DELETE "/api/websites/${W3_SITE_ID}/segments/${SEG_ID}" "$ADMIN_TOKEN" 200 >/dev/null
