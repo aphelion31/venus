@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Copperplate Antique Gold Theme (ADR-007) */
+:root {
+  --bg-canvas: #faf7f1;
+  --bg-card: #ffffff;
+  --bg-muted: #f5efe4;
+  --bg-hover: #efe7d8;
+  --border-subtle: #e7dfce;
+  --ink-primary: #14120f;
+  --ink-secondary: #5c5447;
+  --ink-muted: #847a6a;
+  --accent: #c89228;
+  --accent-hover: #b37e1e;
+  --accent-active: #966615;
+  --accent-light: #dfab3f;
+  --accent-soft: rgba(200, 146, 40, 0.14);
+  --chart-primary: #c89228;
+  --chart-secondary: #e3b963;
+  --chart-tertiary: #8f6518;
+  --positive: #15803d;
+  --positive-soft: rgba(21, 128, 61, 0.12);
+  --negative: #b91c1c;
+  --negative-soft: rgba(185, 28, 28, 0.12);
+}
+
+.dark {
+  --bg-canvas: #0d0c0a;
+  --bg-card: #151310;
+  --bg-muted: #1e1b16;
+  --bg-hover: #26221c;
+  --border-subtle: #2c2720;
+  --ink-primary: #f5efe4;
+  --ink-secondary: #b8ae9c;
+  --ink-muted: #8c8272;
+  --accent: #c89228;
+  --accent-hover: #dfab3f;
+  --accent-active: #e8bc5e;
+  --accent-light: #e3b963;
+  --accent-soft: rgba(200, 146, 40, 0.18);
+  --chart-primary: #c89228;
+  --chart-secondary: #e3b963;
+  --chart-tertiary: #7a5615;
+  --positive: #4ade80;
+  --positive-soft: rgba(74, 222, 128, 0.14);
+  --negative: #f87171;
+  --negative-soft: rgba(248, 113, 113, 0.14);
+}
+
+* {
+  border-color: var(--border-subtle);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.venus-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.venus-btn-primary {
+  background-color: var(--accent);
+  color: #14120f;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+.venus-btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.venus-btn-primary:active {
+  background-color: var(--accent-active);
+}
+
+.venus-input {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  border-radius: 8px;
+}
+
+.venus-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}

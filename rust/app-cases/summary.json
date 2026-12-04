@@ -1,0 +1,20 @@
+{
+  "target": "venus",
+  "reference": "umami v3.5.1 (71b7be542)",
+  "scope": "PostgreSQL-only single Rust binary + static React Router v8 SPA",
+  "excludedByADR002": ["clickhouse", "kafka", "redis", "CLOUD_MODE", "/telemetry.js"],
+  "verifiedWaves": [
+    "Wave 0: Migrations + Argon2id/Bcrypt + AES-256-GCM + HS256 JWT + UUIDv5 parity",
+    "Wave 1: Auth + 2FA TOTP/Backup + API Keys + Users + Teams + Admin (36 routes)",
+    "Wave 2: Ingestion /api/send, /api/batch, /api/record, /q/{slug}, /p/{slug}, GeoLite2, /script.js, /recorder.js",
+    "Wave 3: Websites, Stats, Pageviews, Metrics, Breakdown, Sessions, Events, EAV/Pivots, Entities, Shares, ZIP Export",
+    "Wave 4: Funnels, Goals, Retention, Attribution, Journeys, Revenue, UTM, Core Web Vitals",
+    "Wave 5: Session Replays, Heatmaps, Error Tracking, Realtime 30m, MCP JSON-RPC 2.0, Compat Reports",
+    "Wave 6: Static React Router v8 + Tailwind v4 Copperplate Gold SPA + Tower-HTTP ServeDir fallback"
+  ],
+  "equivalenceBar": {
+    "statusCode": "exact",
+    "jsonEnvelope": "exact camelCase Umami v3.5.1 shapes",
+    "normalization": ["uuids", "timestamps", "1e-9 float precision"]
+  }
+}
