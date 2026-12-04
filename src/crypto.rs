@@ -45,6 +45,19 @@ pub fn hash_sha512(parts: &[&str]) -> String {
     hex::encode(hasher.finalize())
 }
 
+/// Generate `n` random alphanumeric characters matching `umami/src/lib/generate.ts::getRandomChars`.
+pub fn random_chars(len: usize) -> String {
+    use rand::Rng;
+    const CHARS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let mut rng = rand::thread_rng();
+    (0..len)
+        .map(|_| {
+            let idx = rng.gen_range(0..CHARS.len());
+            CHARS[idx] as char
+        })
+        .collect()
+}
+
 /// Derive Umami's `secret()` from `APP_SECRET`.
 pub fn derive_secret(app_secret: &str) -> String {
     hash_sha512(&[app_secret])

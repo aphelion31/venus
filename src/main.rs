@@ -1,12 +1,17 @@
+mod admin;
+mod auth;
 mod common;
 mod crypto;
+mod teams;
+mod two_factor;
+mod users;
 
 use std::sync::Arc;
 
 use axum::{
     Json, Router,
     extract::State,
-    http::{Method, header},
+    http::{HeaderName, Method, header},
     routing::{any, get},
 };
 use common::{ApiError, AppState, Config};
@@ -39,6 +44,9 @@ fn cors_layer() -> CorsLayer {
         header::CONTENT_TYPE,
         header::ORIGIN,
         header::USER_AGENT,
+        HeaderName::from_static("x-umami-share-token"),
+        HeaderName::from_static("x-umami-share-context"),
+        HeaderName::from_static("x-umami-cache"),
     ];
     CorsLayer::new()
         .allow_origin(Any)
@@ -46,12 +54,17 @@ fn cors_layer() -> CorsLayer {
         .allow_headers(headers)
 }
 
-/// Build the Axum router. Wave 0 serves liveness, readiness, `/api/heartbeat`, and 501 for unported API paths.
+/// Build the Axum router with Wave 1 modules wired before the 501 API fallback.
 pub fn app(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
         .route("/api/heartbeat", get(heartbeat))
+        .merge(auth::routes())
+        .merge(two_factor::routes())
+        .merge(users::routes())
+        .merge(teams::routes())
+        .merge(admin::routes())
         .route("/api/{*rest}", any(api_not_implemented))
         .layer(cors_layer())
         .layer(TraceLayer::new_for_http())

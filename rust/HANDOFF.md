@@ -1,20 +1,17 @@
-# Handoff — Wave 0 Complete
+# Handoff — Wave 1 Complete
 
 ## Current State
 
-- **Wave completed**: Wave 0 (`VNS-001/chore-repo-bootstrap` -> `develop` via PR #1).
-- **Fallback rate**: N/A (standalone Rust binary skeleton initialized; Wave 1 starts endpoint porting).
-- **Done in Wave 0**:
-  - Cloned `aphelion31/venus`, created `develop` as default branch, set GitHub description & topics.
-  - Installed `.githooks/`, `scripts/` (`VNS-NNN` branch + Conventional Commit checks), `.github/workflows/{ci,lint_pr,update-star-history}.yml`, docs (`docs/`), brand marks (`assets/brand/`), and `README.md`.
-  - Generated exact PostgreSQL schema `migrations/0001_schema.sql` from all 27 Umami Prisma migrations + `migrations/0002_venus_compat.sql` (`user.password VARCHAR(255)` + default admin seed).
-  - Implemented `src/{common,crypto,main}.rs` with Node-verified AES-256-GCM (16B IV) + PBKDF2-SHA512 + HS256 JWT + Argon2id/bcrypt + UUIDv5 parity, `/health`, `/ready`, `/api/heartbeat`, `venus migrate`, `venus seed`, Docker stack, and `tools/smoke.sh`.
-- **Next wave**: Wave 1 (`VNS-002/feat-auth-users-teams`) — port Auth, 2FA (TOTP + backup codes), Me & API Keys, Users, Teams, and Admin endpoints (`30` routes), plus `rust-anything app record` baseline against `../umami` for Wave 1 endpoints.
+- **Wave completed**: Wave 1 (`VNS-002/feat-auth-users-teams` -> `develop` via PR #2).
+- **Done in Wave 1**:
+  - Copperplate Venus brand marks matching `orbit`/`pulsar`/`saturn` (`assets/brand/venus-mark.svg`, `venus-mark-dark.svg`, `venus-favicon.ico`) + Antique Gold `#C89228` star chart.
+  - `src/auth.rs`: Bearer encrypted JWT + `umami_*` API key auth (blocked-path normalization + 5m `last_used_at` throttle) + share token verification + shared permission helpers + `/api/auth/{login,logout,verify,sso,subscription}`.
+  - `src/two_factor.rs`: Umami-compatible AES-256-GCM (12B IV hex format) + TOTP (`totp-rs`) + 10 bcrypt backup codes + DB rate limit & OTP replay guard + `/api/2fa/{status,setup/*,verify,disable}`.
+  - `src/users.rs`, `src/teams.rs`, `src/admin.rs`: Full `/api/me/*`, `/api/users/*`, `/api/teams/*`, `/api/admin/*` endpoints (36 routes total).
+- **Next wave**: Wave 2 (`VNS-003/feat-ingest-and-geoip`) — `/api/send`, `/api/batch`, `/q/:slug`, `/p/:slug`, GeoIP (`maxminddb`), client IP/UA/bot detection, and drop-in `/script.js` + `/recorder.js`.
 
 ## Read Next
 
 - [MAP.md](MAP.md)
 - [DECISIONS.md](DECISIONS.md)
-- [GLOSSARY.md](GLOSSARY.md)
-- [research/crypto-auth.md](research/crypto-auth.md)
-- [research/schema-queries.md](research/schema-queries.md)
+- [research/geoip-ua-bot.md](research/geoip-ua-bot.md)

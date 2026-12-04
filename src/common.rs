@@ -5,7 +5,8 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde_json::json;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
 const DEFAULT_PLACEHOLDER_SECRET: &str = "replace-me-with-a-random-string";
@@ -20,6 +21,8 @@ pub struct Config {
     pub derived_secret: String,
     pub web_url: String,
     pub db_pool: u32,
+    pub two_factor_encryption_key: Option<[u8; 32]>,
+    pub disable_login: bool,
 }
 
 impl Config {
@@ -37,6 +40,12 @@ impl Config {
             .and_then(|v| v.parse::<u32>().ok())
             .filter(|&n| n > 0)
             .unwrap_or(20);
+        let two_factor_encryption_key = std::env::var("TWO_FACTOR_ENCRYPTION_KEY")
+            .ok()
+            .and_then(|v| parse_hex_key_32(&v));
+        let disable_login = std::env::var("DISABLE_LOGIN")
+            .ok()
+            .is_some_and(|v| !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false"));
 
         Ok(Self {
             database_url,
@@ -45,8 +54,20 @@ impl Config {
             derived_secret,
             web_url,
             db_pool,
+            two_factor_encryption_key,
+            disable_login,
         })
     }
+}
+
+/// Parse a 64-character hex string into a 256-bit AES key.
+pub fn parse_hex_key_32(raw: &str) -> Option<[u8; 32]> {
+    let trimmed = raw.trim();
+    if trimmed.len() != 64 || !trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let bytes = hex::decode(trimmed).ok()?;
+    bytes.try_into().ok()
 }
 
 /// Reject missing, blank, or placeholder `APP_SECRET` matching `umami/src/lib/app-secret.ts`.
@@ -65,8 +86,76 @@ pub fn validate_app_secret(value: &str) -> anyhow::Result<()> {
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
-    #[allow(dead_code)]
     pub config: Arc<Config>,
+}
+
+/// Common paging, search, and sorting query parameters matching Umami API routes.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageParams {
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub search: Option<String>,
+    pub order_by: Option<String>,
+    pub sort_descending: Option<String>,
+    pub include_teams: Option<String>,
+}
+
+impl PageParams {
+    pub fn page(&self) -> i64 {
+        self.page.unwrap_or(1).max(1)
+    }
+
+    pub fn page_size(&self) -> i64 {
+        self.page_size.unwrap_or(20).clamp(1, 10_000)
+    }
+
+    pub fn offset(&self) -> i64 {
+        (self.page() - 1) * self.page_size()
+    }
+
+    pub fn sort_desc(&self, default_desc: bool) -> bool {
+        match self.sort_descending.as_deref() {
+            Some("true") | Some("1") => true,
+            Some("false") | Some("0") => false,
+            _ => default_desc,
+        }
+    }
+
+    pub fn search_pattern(&self) -> Option<String> {
+        self.search
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("%{s}%"))
+    }
+}
+
+/// Paged response envelope matching Umami's `pagedQuery`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageResult<T> {
+    pub data: Vec<T>,
+    pub count: i64,
+    pub page: i64,
+    pub page_size: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub search: Option<String>,
+}
+
+impl<T> PageResult<T> {
+    pub fn from_params(data: Vec<T>, count: i64, params: &PageParams, order_by: Option<String>) -> Self {
+        Self {
+            data,
+            count,
+            page: params.page(),
+            page_size: params.page_size(),
+            order_by,
+            search: params.search.clone().filter(|s| !s.is_empty()),
+        }
+    }
 }
 
 /// HTTP error formatted in Umami's `{"error": {"message", "code", "status"}}` envelope.
@@ -75,90 +164,77 @@ pub struct ApiError {
     pub status: StatusCode,
     pub code: &'static str,
     pub message: String,
+    pub extra: Option<Value>,
 }
 
 impl ApiError {
-    #[allow(dead_code)]
+    pub fn with_code(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            code,
+            message: message.into(),
+            extra: None,
+        }
+    }
+
+    pub fn with_extra(mut self, extra: Value) -> Self {
+        self.extra = Some(extra);
+        self
+    }
+
     pub fn bad_request(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::BAD_REQUEST,
-            code: "bad-request",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::BAD_REQUEST, "bad-request", message)
     }
 
-    #[allow(dead_code)]
     pub fn unauthorized(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::UNAUTHORIZED,
-            code: "unauthorized",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::UNAUTHORIZED, "unauthorized", message)
     }
 
-    #[allow(dead_code)]
     pub fn forbidden(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::FORBIDDEN,
-            code: "forbidden",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::FORBIDDEN, "forbidden", message)
     }
 
-    #[allow(dead_code)]
     pub fn not_found(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::NOT_FOUND,
-            code: "not-found",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::NOT_FOUND, "not-found", message)
     }
 
     #[allow(dead_code)]
     pub fn payload_too_large(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::PAYLOAD_TOO_LARGE,
-            code: "payload-too-large",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::PAYLOAD_TOO_LARGE, "payload-too-large", message)
     }
 
     pub fn not_implemented(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::NOT_IMPLEMENTED,
-            code: "not-implemented",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::NOT_IMPLEMENTED, "not-implemented", message)
     }
 
     pub fn service_unavailable(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::SERVICE_UNAVAILABLE,
-            code: "service-unavailable",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::SERVICE_UNAVAILABLE, "service-unavailable", message)
     }
 
-    #[allow(dead_code)]
     pub fn server_error(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            code: "server-error",
-            message: message.into(),
-        }
+        Self::with_code(StatusCode::INTERNAL_SERVER_ERROR, "server-error", message)
+    }
+}
+
+impl From<sqlx::Error> for ApiError {
+    fn from(err: sqlx::Error) -> Self {
+        tracing::error!("database error: {err:?}");
+        Self::server_error("Server error")
     }
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let body = json!({
-            "error": {
-                "message": self.message,
-                "code": self.code,
-                "status": self.status.as_u16(),
+        let mut error_obj = serde_json::Map::new();
+        error_obj.insert("message".to_string(), json!(self.message));
+        error_obj.insert("code".to_string(), json!(self.code));
+        error_obj.insert("status".to_string(), json!(self.status.as_u16()));
+        if let Some(Value::Object(extra)) = self.extra {
+            for (k, v) in extra {
+                error_obj.insert(k, v);
             }
-        });
-        (self.status, Json(body)).into_response()
+        }
+        (self.status, Json(json!({ "error": error_obj }))).into_response()
     }
 }
 
@@ -172,5 +248,12 @@ mod tests {
         assert!(validate_app_secret("   ").is_err());
         assert!(validate_app_secret(DEFAULT_PLACEHOLDER_SECRET).is_err());
         assert!(validate_app_secret("venus-custom-secret").is_ok());
+    }
+
+    #[test]
+    fn parses_hex_32_key() {
+        assert!(parse_hex_key_32("short").is_none());
+        assert!(parse_hex_key_32(&"z".repeat(64)).is_none());
+        assert!(parse_hex_key_32(&"a".repeat(64)).is_some());
     }
 }
