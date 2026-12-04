@@ -13,7 +13,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/aphelion31/venus?style=flat-square&logo=github)](https://github.com/aphelion31/venus/stargazers)
 [![GitHub Release](https://img.shields.io/github/v/release/aphelion31/venus?style=flat-square&logo=github)](https://github.com/aphelion31/venus/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/aphelion31/venus/ci.yml?branch=develop&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/aphelion31/venus/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-D4843E?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-C89228?style=flat-square)](LICENSE)
 
 </div>
 

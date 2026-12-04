@@ -12,7 +12,7 @@ git fetch --prune origin
 if [[ "$arg" == VNS-* ]]; then
   name=$arg
 else
-  last=$(git branch -a | grep -oE 'VNS-[0-9]+' | sed 's/VNS-//' | sort -n | tail -1)
+  last=$(git branch -a | { grep -oE 'VNS-[0-9]+' || true; } | sed 's/VNS-//' | sort -n | tail -1)
   next=$(printf '%03d' $(( 10#${last:-0} + 1 )))
   name="VNS-$next/$arg"
 fi

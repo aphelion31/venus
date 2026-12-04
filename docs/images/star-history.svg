@@ -5,10 +5,10 @@
   :root { color-scheme: light dark; }
   .bg { fill: #fdfbf7; } text { fill: #514a43; font: 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
   .grid { stroke: #e7ded1; stroke-width: 1; }
-  .area { fill: #d4843e; fill-opacity: .16; } .line { fill: none; stroke: #b56822; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-  .point { fill: #fdfbf7; stroke: #b56822; stroke-width: 2; } .point.current { fill: #d4843e; stroke: #fdfbf7; stroke-width: 2; }
+  .area { fill: #c89228; fill-opacity: .16; } .line { fill: none; stroke: #a37317; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+  .point { fill: #fdfbf7; stroke: #a37317; stroke-width: 2; } .point.current { fill: #c89228; stroke: #fdfbf7; stroke-width: 2; }
   .heading { fill: #14100d; font-size: 17px; font-weight: 600; } .metric { fill: #14100d; font-size: 18px; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .bg { fill: #0c0a08; } text { fill: #9d9791; } .grid { stroke: #2c2621; } .area { fill: #d4843e; fill-opacity: .2; } .line { stroke: #e5a93b; } .point { fill: #0c0a08; stroke: #e5a93b; } .point.current { fill: #e5a93b; stroke: #0c0a08; } .heading,.metric { fill: #f5efe4; } }
+  @media (prefers-color-scheme: dark) { .bg { fill: #0c0a08; } text { fill: #9d9791; } .grid { stroke: #2c2621; } .area { fill: #c89228; fill-opacity: .2; } .line { stroke: #e5b34b; } .point { fill: #0c0a08; stroke: #e5b34b; } .point.current { fill: #e5b34b; stroke: #0c0a08; } .heading,.metric { fill: #f5efe4; } }
 </style>
 <rect class="bg" width="100%" height="100%" rx="6"/>
 <text class="heading" x="68" y="28">GitHub stars over time</text>
