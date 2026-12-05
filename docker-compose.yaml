@@ -29,7 +29,7 @@ services:
     build:
       context: .
       dockerfile: docker/axum/Dockerfile
-    image: venus-axum:${VENUS_VERSION:-1.1.0}
+    image: venus-axum:${VENUS_VERSION:-1.1.1}
     pull_policy: build
     depends_on:
       postgres:
@@ -74,7 +74,7 @@ services:
     build:
       context: .
       dockerfile: docker/nginx/Dockerfile
-    image: venus-nginx:${VENUS_VERSION:-1.1.0}
+    image: venus-nginx:${VENUS_VERSION:-1.1.1}
     pull_policy: build
     depends_on:
       axum:
