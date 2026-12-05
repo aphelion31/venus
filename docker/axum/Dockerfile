@@ -9,12 +9,16 @@ RUN bun run build
 
 FROM rust:1-bookworm AS builder
 WORKDIR /app
+ARG CARGO_BUILD_JOBS
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo build --release --locked --bin venus && rm -rf src
+RUN mkdir src && echo 'fn main() {}' > src/main.rs && \
+    sh -c 'if [ -n "$CARGO_BUILD_JOBS" ]; then CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS" cargo build --release --locked --bin venus; else cargo build --release --locked --bin venus; fi' && \
+    rm -rf src
 COPY src src
 COPY assets assets
 COPY migrations migrations
-RUN touch src/main.rs && cargo build --release --locked --bin venus
+RUN touch src/main.rs && \
+    sh -c 'if [ -n "$CARGO_BUILD_JOBS" ]; then CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS" cargo build --release --locked --bin venus; else cargo build --release --locked --bin venus; fi'
 
 FROM debian:bookworm-slim AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
